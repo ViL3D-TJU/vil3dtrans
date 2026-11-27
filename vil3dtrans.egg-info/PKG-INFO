@@ -1,0 +1,87 @@
+Metadata-Version: 2.4
+Name: vil3dtrans
+Version: 0.1.0.dev0
+Summary: Conversion between 3D representations: point cloud, voxel grid and mesh.
+License: MIT
+Keywords: 3d,point-cloud,voxel,mesh,conversion
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: numpy<3,>=1.24
+Provides-Extra: recon
+Requires-Dist: open3d>=0.18; extra == "recon"
+Provides-Extra: mc
+Requires-Dist: PyMCubes>=0.1.4; extra == "mc"
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: ruff>=0.4; extra == "dev"
+
+# vil3dtrans
+
+Conversion between 3D representations.
+
+```python
+from vil3dtrans import convert
+
+vox   = convert(mesh, "voxelgrid", pitch=0.02)   # mesh -> voxel
+mesh2 = convert(vox,  "mesh", method="blocky")   # voxel -> mesh
+pcd   = convert(mesh2, "pointcloud", n=100_000)  # mesh -> points
+```
+
+## Scope
+
+Right now: **point cloud, voxel grid, mesh** and the six conversions between
+them. Multi-view images, NeRF and 3D Gaussian splatting come later; they need a
+renderer, so they will be added as separate optional layers rather than layered
+on top of the core.
+
+## Data model
+
+Three small dataclasses holding plain NumPy arrays:
+
+| type | fields |
+|---|---|
+| `PointCloud` | `xyz (N,3)`, `colors (N,3)?`, `normals (N,3)?` |
+| `VoxelGrid` | `coords (M,3)`, `origin (3,)`, `pitch`, `shape (3,)`, `colors (M,3)?` |
+| `Mesh` | `vertices (V,3)`, `faces (F,3)`, `vertex_colors (V,3)?` |
+
+Conventions, and only these:
+
+* right-handed, **Z-up** world axes (the usual OBJ / CAD convention);
+* units are whatever your data uses — the library never assumes metres;
+* colours are `(N,3)`, `uint8` in `[0,255]` or `float` in `[0,1]`;
+* mesh winding is counter-clockwise = outward normal.
+
+Voxel indexing:
+
+```
+ijk    = floor((p - origin) / pitch)
+center = origin + (ijk + 0.5) * pitch
+```
+
+## Conversion registry
+
+Each edge is a plain function plus three facts: its name, whether it is lossy,
+and whether it is the default for that edge. `convert()` warns on every lossy
+step, so you always know what you gave up.
+
+```python
+from vil3dtrans import register
+
+@register("mesh", "voxelgrid", "surface", lossy=True, default=True)
+def mesh_to_voxel_surface(mesh, pitch):
+    ...
+```
+
+## Install
+
+```bash
+pip install -e .               # core: numpy only
+pip install -e ".[recon,mc]"   # + Poisson reconstruction and marching cubes
+```
+
+## Status
+
+Data model and dispatch are done. The six converters are the next step.

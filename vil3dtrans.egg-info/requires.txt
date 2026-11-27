@@ -1,0 +1,11 @@
+numpy<3,>=1.24
+
+[dev]
+pytest>=8
+ruff>=0.4
+
+[mc]
+PyMCubes>=0.1.4
+
+[recon]
+open3d>=0.18
